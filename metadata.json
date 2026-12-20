@@ -1,0 +1,6 @@
+{
+  "name": "Saitist",
+  "description": "Field inventory counters, delivery photo inbox, daily trade attendance, report chatbox, and end-of-day site progress reports for construction supervisors.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
