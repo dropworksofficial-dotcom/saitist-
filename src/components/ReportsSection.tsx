@@ -172,13 +172,19 @@ export function ReportsSection({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 no-print">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#111B21]">Reports</h1>
+          <h1 className="font-display text-2xl sm:text-[26px] font-extrabold tracking-tight text-[#111B21]">
+            Reports
+          </h1>
           <p className="mt-1 text-sm text-[#54656F]">
             {formatDisplayDate(selectedDate)}
             <span aria-hidden="true"> · </span>
             {compiled.totalWorkers} workers
-            <span aria-hidden="true"> · </span>
-            {compiled.messageCount} collected notes
+            {compiled.messageCount > 0 && (
+              <>
+                <span aria-hidden="true"> · </span>
+                {compiled.messageCount} general {compiled.messageCount === 1 ? 'note' : 'notes'}
+              </>
+            )}
           </p>
         </div>
 
@@ -194,7 +200,7 @@ export function ReportsSection({
           <button
             type="button"
             onClick={() =>
-              void handleShare(compiled.formattedText, `Saitist Report — ${selectedDate}`)
+              void handleShare(compiled.formattedText, `SiteStar Report — ${selectedDate}`)
             }
             className="min-h-[42px] px-3.5 py-2 text-sm font-medium text-[#111B21] bg-white border border-[#CBD5E1] hover:bg-[#F3F7F5] rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap"
           >
@@ -224,9 +230,12 @@ export function ReportsSection({
           <div className="lg:col-span-8 bg-white border border-[#DCE4E0] rounded-xl p-5 sm:p-6 space-y-5 print-surface">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-[#DCE4E0]">
               <div>
-                <h2 className="text-xl font-bold text-[#111B21]">{profile.siteName}</h2>
+                <p className="text-xs font-semibold text-[#008069]">
+                  Daily Site Progress Report
+                </p>
+                <h2 className="text-xl font-bold text-[#111B21] mt-0.5">{profile.siteName}</h2>
                 <p className="text-xs text-[#54656F] mt-1 font-mono tabular-nums">
-                  {formatDisplayDate(selectedDate)}
+                  Date: {formatDisplayDate(selectedDate)}
                 </p>
               </div>
               {finalizedForDay && (
@@ -234,38 +243,45 @@ export function ReportsSection({
               )}
             </div>
 
-            {/* 1. Daily Attendance (auto-collected from Attendance box) */}
+            {/* 1. Workforce Attendance */}
             <div className="space-y-2">
-              <h3 className="text-sm font-semibold text-[#111B21]">Daily Attendance</h3>
+              <h3 className="text-sm font-semibold text-[#111B21]">1. Workforce Attendance</h3>
               <pre className="whitespace-pre-wrap font-mono text-xs text-[#3B4A54] leading-relaxed bg-[#F6FAF8] border border-[#DCE4E0] rounded-lg p-3.5 tabular-nums">
                 {compiled.attendanceSummary}
               </pre>
             </div>
 
-            {/* 2. Daily Progress (type directly here!) */}
+            {/* 2. Work Progress (type directly here; materials stay in Delivery / Material unless typed) */}
             <div className="space-y-2 no-print">
               <label
                 htmlFor="daily-progress-input"
                 className="block text-sm font-semibold text-[#111B21]"
               >
-                Daily Progress
+                2. Work Progress
               </label>
               <textarea
                 id="daily-progress-input"
                 rows={4}
                 value={manualProgress}
                 onChange={(e) => setManualProgress(e.target.value)}
-                placeholder="Type what work happened today (slab casting, column shuttering, rebar binding, issues, deliveries)..."
+                placeholder="Type today’s work progress (e.g. 2nd floor slab casting, column shuttering, brickwork, material notes you want included)..."
                 className="w-full px-3.5 py-2.5 text-sm border border-[#CBD5E1] rounded-lg bg-white leading-relaxed"
               />
             </div>
 
-            {/* Collected notes preview from Deliveries / General chat */}
-            {(dayDailyMessages.some((m) => m.tag !== 'Attendance') ||
-              dayDeliveryMessages.length > 0) && (
-              <div className="space-y-1.5">
+            {/* Collected General Chat notes preview (excludes Delivery / Material / Casting / Transfer) */}
+            {dayDailyMessages.some(
+              (m) =>
+                m.channel !== 'delivery' &&
+                m.tag !== 'Attendance' &&
+                m.tag !== 'Casting' &&
+                m.tag !== 'Transfer' &&
+                m.tag !== 'Material' &&
+                m.tag !== 'Delivery'
+            ) && (
+              <div className="space-y-1.5 no-print">
                 <h3 className="text-xs font-semibold text-[#54656F]">
-                  Collected from Delivery / Material & General Chat
+                  Included from General Chat
                 </h3>
                 <pre className="whitespace-pre-wrap font-mono text-xs text-[#3B4A54] leading-relaxed bg-[#F6FAF8] border border-[#DCE4E0] rounded-lg p-3.5">
                   {compiled.progressNotes}
@@ -275,33 +291,33 @@ export function ReportsSection({
 
             {/* Print-only progress */}
             <div className="hidden print-only space-y-1.5">
-              <h3 className="text-sm font-semibold text-[#111B21]">Daily Progress & Deliveries</h3>
+              <h3 className="text-sm font-semibold text-[#111B21]">2. Work Progress</h3>
               <pre className="whitespace-pre-wrap font-mono text-xs text-[#3B4A54]">
                 {compiled.progressNotes}
               </pre>
             </div>
 
-            {/* 3. Final Remarks */}
+            {/* 3. Remarks & Next Plan */}
             <div className="space-y-2 no-print">
               <label
                 htmlFor="final-remarks"
                 className="block text-sm font-semibold text-[#111B21]"
               >
-                Final Remarks / Tomorrow’s Plan
+                3. Remarks & Next Plan
               </label>
               <textarea
                 id="final-remarks"
                 rows={2}
                 value={extraRemarks}
                 onChange={(e) => setExtraRemarks(e.target.value)}
-                placeholder="Any pending items, instructions, or tomorrow's plan..."
+                placeholder="Any pending items, site instructions, or tomorrow's plan..."
                 className="w-full px-3.5 py-2.5 text-sm border border-[#CBD5E1] rounded-lg bg-white"
               />
             </div>
 
             {extraRemarks.trim() && (
               <div className="hidden print-only space-y-1.5">
-                <h3 className="text-sm font-semibold text-[#111B21]">Final Remarks</h3>
+                <h3 className="text-sm font-semibold text-[#111B21]">3. Remarks & Next Plan</h3>
                 <p className="text-xs text-[#3B4A54] whitespace-pre-wrap">{extraRemarks.trim()}</p>
               </div>
             )}
@@ -320,9 +336,9 @@ export function ReportsSection({
                 type="button"
                 onClick={() => void handleSave('finalized')}
                 disabled={saving}
-                className="min-h-[46px] px-6 text-sm font-semibold text-white bg-[#008069] hover:bg-[#016A57] disabled:opacity-60 rounded-lg inline-flex items-center justify-center gap-2 whitespace-nowrap"
+                className="min-h-[46px] px-6 text-sm font-bold text-white bg-[#008069] hover:bg-[#016A57] active:scale-[0.98] disabled:opacity-60 rounded-xl inline-flex items-center justify-center gap-2 whitespace-nowrap transition-all"
               >
-                <Lock className="w-4 h-4" />
+                <Lock className="w-4 h-4" strokeWidth={2.2} />
                 {saving
                   ? 'Finishing day...'
                   : finalizedForDay

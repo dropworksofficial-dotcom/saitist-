@@ -21,7 +21,6 @@ import {
 } from '../lib/firestoreApi';
 import {
   copyTextToClipboard,
-  formatCompactQty,
   formatDateTimeLabel,
   formatExactQty,
   formatItemLedgerText,
@@ -149,11 +148,14 @@ export function StockSection({
     setItemModalOpen(true);
   };
 
+  const isCementItem = (item: InventoryItem) =>
+    item.category === 'cement' || item.name.toLowerCase().includes('cement');
+
   const openMovement = (item: InventoryItem, type: LogType) => {
     setMoveModal({ item, type });
     setMoveQty('');
     setMovePurpose('');
-    setMoveAlsoChat(true);
+    setMoveAlsoChat(type === 'in' || isCementItem(item));
     setMoveCapturedAt(new Date());
     setMoveMedia(null);
     setMoveError(null);
@@ -247,6 +249,7 @@ export function StockSection({
 
       const now = new Date();
       const dateKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const allowPost = moveModal.type === 'in' || isCementItem(moveModal.item);
       await recordStockMovement(uid, moveModal.item, {
         type: moveModal.type,
         quantity: qty,
@@ -256,7 +259,7 @@ export function StockSection({
         mediaId,
         mediaKind,
         mediaName,
-        alsoPostToChat: moveAlsoChat,
+        alsoPostToChat: allowPost ? moveAlsoChat : false,
       });
 
       const actionLabel = moveModal.type === 'out' ? 'Used' : 'Added';
@@ -317,7 +320,7 @@ export function StockSection({
       {/* Top header row & action */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#111B21]">
+          <h1 className="font-display text-2xl sm:text-[26px] font-extrabold tracking-tight text-[#111B21]">
             Stock Inventory
           </h1>
           <p className="mt-1 text-sm text-[#475569] tabular-nums">
@@ -329,7 +332,7 @@ export function StockSection({
             {lowStockCount > 0 && (
               <>
                 <span aria-hidden="true"> · </span>
-                <span className="text-[#B45309] font-medium">{lowStockCount} low stock</span>
+                <span className="text-[#B45309] font-semibold">{lowStockCount} low stock</span>
               </>
             )}
           </p>
@@ -339,17 +342,17 @@ export function StockSection({
           <button
             type="button"
             onClick={() => window.print()}
-            className="min-h-[44px] px-3.5 py-2 text-sm font-medium text-[#334155] bg-white border border-[#E2E5E9] hover:bg-[#F8FAFC] rounded-lg inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+            className="min-h-[44px] px-3.5 py-2 text-sm font-semibold text-[#334155] bg-white border border-[#DCE4E0] hover:bg-[#F3F7F5] active:scale-[0.98] rounded-xl inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-all"
           >
-            <Printer className="w-4 h-4" />
+            <Printer className="w-4 h-4" strokeWidth={2.1} />
             <span className="hidden sm:inline">Print ledger</span>
           </button>
           <button
             type="button"
             onClick={openAddItem}
-            className="min-h-[44px] px-4 py-2 text-sm font-semibold text-white bg-[#008069] hover:bg-[#016A57] rounded-lg inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+            className="min-h-[44px] px-4 py-2 text-sm font-bold text-white bg-[#008069] hover:bg-[#016A57] active:scale-[0.98] rounded-xl inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-all"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4" strokeWidth={2.5} />
             Add item
           </button>
         </div>
@@ -402,9 +405,7 @@ export function StockSection({
           {items.map((item) => {
             const isLow = item.lowStockThreshold > 0 && item.currentStock <= item.lowStockThreshold;
             const isSelected = activeItemId === item.id;
-            const compact = formatCompactQty(item.currentStock);
             const exact = formatExactQty(item.currentStock);
-            const showCompact = Math.abs(item.currentStock) >= 1000;
             const itemLogCount = logs.filter((l) => l.itemId === item.id).length;
 
             return (
@@ -445,17 +446,14 @@ export function StockSection({
                     </div>
                   </div>
 
-                  {/* Big Live Counter */}
-                  <div className="mt-5 flex items-baseline gap-2.5 flex-wrap">
-                    <span className="font-mono text-4xl font-semibold tracking-tight text-[#0F172A] tabular-nums">
-                      {showCompact ? compact : exact}
+                  {/* Big Live Exact Counter */}
+                  <div className="mt-5 flex items-baseline gap-2 flex-wrap">
+                    <span className="font-display text-4xl font-extrabold tracking-tight text-[#0F172A] tabular-nums">
+                      {exact}
                     </span>
-                    <span className="text-sm font-medium text-[#475569]">{item.unit}</span>
-                    {showCompact && (
-                      <span className="font-mono text-xs text-[#64748B] tabular-nums">
-                        ({exact} exact)
-                      </span>
-                    )}
+                    <span className="text-sm font-semibold text-[#475569]">
+                      {item.unit} remaining
+                    </span>
                   </div>
 
                   <p className="mt-2 font-mono text-xs text-[#64748B] tabular-nums">
@@ -465,7 +463,7 @@ export function StockSection({
                     {isLow && (
                       <>
                         <span aria-hidden="true"> · </span>
-                        <span className="font-sans font-semibold text-[#B45309]">Low stock</span>
+                        <span className="font-sans font-bold text-[#B45309]">Low stock</span>
                       </>
                     )}
                   </p>
@@ -477,17 +475,17 @@ export function StockSection({
                     <button
                       type="button"
                       onClick={() => openMovement(item, 'out')}
-                      className="min-h-[46px] px-3 py-2.5 rounded-lg bg-[#FFFBEB] border border-[#F59E0B]/50 hover:bg-[#FEF3C7] text-[#92400E] text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+                      className="min-h-[46px] px-3 py-2.5 rounded-xl bg-[#FFFBEB] border border-[#F59E0B]/55 hover:bg-[#FEF3C7] active:scale-[0.98] text-[#92400E] text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-all whitespace-nowrap"
                     >
-                      <Minus className="w-4 h-4" />
+                      <Minus className="w-4 h-4" strokeWidth={2.5} />
                       Use stock
                     </button>
                     <button
                       type="button"
                       onClick={() => openMovement(item, 'in')}
-                      className="min-h-[46px] px-3 py-2.5 rounded-lg bg-[#E7F8EE] border border-[#25D366]/55 hover:bg-[#D1F2DF] text-[#005C4B] text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+                      className="min-h-[46px] px-3 py-2.5 rounded-xl bg-[#E7F8EE] border border-[#25D366]/60 hover:bg-[#D1F2DF] active:scale-[0.98] text-[#005C4B] text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-all whitespace-nowrap"
                     >
-                      <Plus className="w-4 h-4" />
+                      <Plus className="w-4 h-4" strokeWidth={2.5} />
                       Add stock
                     </button>
                   </div>
@@ -949,15 +947,21 @@ export function StockSection({
                 )}
               </div>
 
-              <label className="flex items-center gap-2.5 text-xs text-[#334155] select-none">
-                <input
-                  type="checkbox"
-                  checked={moveAlsoChat}
-                  onChange={(e) => setMoveAlsoChat(e.target.checked)}
-                  className="w-4 h-4 accent-[#D97706]"
-                />
-                <span>Also post update to Teams & Progress</span>
-              </label>
+              {(moveModal.type === 'in' || isCementItem(moveModal.item)) && (
+                <label className="flex items-center gap-2.5 text-xs text-[#334155] select-none">
+                  <input
+                    type="checkbox"
+                    checked={moveAlsoChat}
+                    onChange={(e) => setMoveAlsoChat(e.target.checked)}
+                    className="w-4 h-4 accent-[#008069]"
+                  />
+                  <span>
+                    {moveModal.type === 'out'
+                      ? 'Also post to Casting Registry (Site Progress)'
+                      : 'Also post arrival to Delivery / Material (Site Progress)'}
+                  </span>
+                </label>
+              )}
 
               {moveError && <p className="text-xs text-[#B91C1C]">{moveError}</p>}
 

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ArrowRight, Check } from 'lucide-react';
+import { SiteStarLogo } from './SiteStarLogo';
 
 interface AuthGateProps {
   onSignIn: () => Promise<void>;
@@ -20,28 +21,31 @@ export function AuthGate({ onSignIn, error, loading }: AuthGateProps) {
     <div className="min-h-screen bg-[#F0F4F2] flex flex-col">
       <header className="w-full bg-[#008069] border-b border-[#006B58]">
         <div className="max-w-6xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-8">
-          <span className="text-xl font-bold tracking-tight text-white whitespace-nowrap shrink-0">
-            Saitist
-          </span>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <SiteStarLogo size={32} variant="light" />
+            <span className="font-display text-xl font-extrabold tracking-tight text-white whitespace-nowrap shrink-0">
+              Site<span className="text-[#25D366]">Star</span>
+            </span>
+          </div>
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-white/85">
+            <a href="#workflow" className="hover:text-white transition-colors whitespace-nowrap shrink-0">
+              Progress
+            </a>
             <a href="#workflow" className="hover:text-white transition-colors whitespace-nowrap shrink-0">
               Stock
             </a>
             <a href="#workflow" className="hover:text-white transition-colors whitespace-nowrap shrink-0">
-              Inbox
-            </a>
-            <a href="#workflow" className="hover:text-white transition-colors whitespace-nowrap shrink-0">
-              Attendance
-            </a>
-            <a href="#workflow" className="hover:text-white transition-colors whitespace-nowrap shrink-0">
               Reports
+            </a>
+            <a href="#workflow" className="hover:text-white transition-colors whitespace-nowrap shrink-0">
+              Checklist
             </a>
           </nav>
           <button
             type="button"
             onClick={() => void onSignIn()}
             disabled={loading}
-            className="px-4 py-2 text-sm font-semibold text-[#005C4B] bg-[#D9FDD3] hover:bg-[#C4F4BC] disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            className="px-4 py-2 text-sm font-bold text-[#005C4B] bg-[#D9FDD3] hover:bg-[#C4F4BC] active:scale-[0.98] disabled:opacity-60 rounded-lg transition-all whitespace-nowrap shrink-0"
           >
             {loading ? 'Signing in...' : 'Sign in'}
           </button>
@@ -109,8 +113,8 @@ export function AuthGate({ onSignIn, error, loading }: AuthGateProps) {
                 className="w-full h-full lg:h-full object-cover"
               />
             ) : (
-              <div className="w-full h-full bg-gradient-to-br from-[#1E293B] to-[#334155] flex items-end p-6">
-                <p className="text-white/90 text-sm font-medium">Saitist Field Operations</p>
+              <div className="w-full h-full bg-gradient-to-br from-[#005C4B] to-[#004A3C] flex items-end p-6">
+                <p className="text-white/90 font-display text-base font-bold">SiteStar Field Operations</p>
               </div>
             )}
             <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent pointer-events-none" />
@@ -201,6 +205,15 @@ export function AuthGate({ onSignIn, error, loading }: AuthGateProps) {
           </div>
         </section>
       </main>
+
+      <footer className="max-w-6xl w-full mx-auto px-5 sm:px-8 pb-8 pt-2">
+        <hr className="border-t border-[#DCE4E0] mb-4" />
+        <p className="text-center text-xs text-[#667781]">
+          <span className="font-display font-bold text-[#005C4B]">SiteStar</span>
+          <span aria-hidden="true"> · </span>
+          Made by <span className="font-semibold text-[#3B4A54]">Swapnil Bansode</span>
+        </p>
+      </footer>
     </div>
   );
 }

@@ -343,6 +343,40 @@
         }
       },
       "required": ["ownerId", "dateKey", "siteName", "supervisorName", "engineerName", "totalWorkers", "attendanceSummary", "stockSummary", "progressNotes", "mediaCount", "messageCount", "formattedText", "status", "createdAt", "updatedAt"]
+    },
+    "ChecklistItem": {
+      "title": "ChecklistItem",
+      "description": "Site checklist to-do task that stays in Remaining until ticked into Done or deleted.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "done": {
+          "type": "boolean"
+        },
+        "doneAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "text", "done", "doneAtIso", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -369,6 +403,10 @@
     "/daily_reports/{reportId}": {
       "schema": { "$ref": "#/entities/DailyReport" },
       "description": "End-of-day compiled reports produced by Finish My Day."
+    },
+    "/checklist_items/{itemId}": {
+      "schema": { "$ref": "#/entities/ChecklistItem" },
+      "description": "Site checklist items with Remaining and Done status owned by the user."
     }
   }
 }

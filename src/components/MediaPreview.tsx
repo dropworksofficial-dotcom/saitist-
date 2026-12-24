@@ -92,7 +92,7 @@ export function MediaPreview({ mediaId, mediaKind, mediaName, compact = false }:
           )}
           <a
             href={url}
-            download={mediaName || `saitist-${mediaKind}`}
+            download={mediaName || `sitestar-${mediaKind}`}
             className="w-8 h-8 rounded-md bg-black/65 hover:bg-black/80 text-white flex items-center justify-center"
             aria-label="Download media"
           >
@@ -112,7 +112,7 @@ export function MediaPreview({ mediaId, mediaKind, mediaName, compact = false }:
               <div className="flex items-center gap-2 shrink-0">
                 <a
                   href={url}
-                  download={mediaName || 'saitist-photo.jpg'}
+                  download={mediaName || 'sitestar-photo.jpg'}
                   className="px-3 py-2 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-medium inline-flex items-center gap-1.5"
                 >
                   <Download className="w-3.5 h-3.5" />

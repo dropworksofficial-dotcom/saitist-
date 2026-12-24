@@ -151,6 +151,15 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidChecklistItem(data) {
+      return data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 300
+        && data.done is bool
+        && data.doneAtIso is string && data.doneAtIso.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // ---- Collections ----
 
     match /site_profiles/{userId} {
@@ -280,6 +289,30 @@ service cloud.firestore {
           || (incoming().status == 'finalized' && incoming().diff(existing()).affectedKeys().hasOnly(['siteName', 'supervisorName', 'engineerName', 'totalWorkers', 'attendanceSummary', 'stockSummary', 'progressNotes', 'mediaCount', 'messageCount', 'formattedText', 'status', 'updatedAt']))
         );
       allow delete: if isVerifiedUser() && isValidId(reportId) && isOwnerDoc(existing());
+    }
+
+    match /checklist_items/{itemId} {
+      allow get: if isVerifiedUser() && isValidId(itemId) && isOwnerDoc(existing());
+      allow list: if isVerifiedUser() && isOwnerDoc(existing());
+      allow create: if isVerifiedUser()
+        && isValidId(itemId)
+        && incoming().keys().hasAll(['ownerId', 'text', 'done', 'doneAtIso', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'text', 'done', 'doneAtIso', 'createdAt', 'updatedAt'])
+        && isValidChecklistItem(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(itemId)
+        && isValidChecklistItem(incoming())
+        && isOwnerDoc(existing())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['done', 'doneAtIso', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['text', 'updatedAt'])
+        );
+      allow delete: if isVerifiedUser() && isValidId(itemId) && isOwnerDoc(existing());
     }
   }
 }

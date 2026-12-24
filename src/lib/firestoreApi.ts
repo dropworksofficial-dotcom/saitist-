@@ -17,6 +17,7 @@ import { deleteMediaBlob } from './mediaStore';
 import {
   LIMITS,
   type AttendanceRecord,
+  type ChecklistItem,
   type CustomTradeEntry,
   type DailyReport,
   type InventoryItem,
@@ -279,22 +280,30 @@ export async function recordStockMovement(
     createdAt: serverTimestamp(),
   });
 
-  if (input.alsoPostToChat) {
+  const isCement =
+    item.category === 'cement' || item.name.toLowerCase().includes('cement');
+  const shouldPost =
+    Boolean(input.alsoPostToChat) && (input.type === 'in' || (input.type === 'out' && isCement));
+
+  if (shouldPost) {
     const msgId = makeSafeId('msg');
-    const verb = input.type === 'out' ? 'Used' : 'Received';
-    const sign = input.type === 'out' ? '−' : '+';
+    const isOut = input.type === 'out';
+    const verb = isOut ? 'Used' : 'Received';
+    const sign = isOut ? '−' : '+';
     const reasonText = purpose ? ` — ${purpose}` : '';
+    const qtyLabel = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(qty);
+    const balLabel = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(nextBalance);
     batch.set(doc(db, 'site_messages', msgId), {
       ownerId: safeUid,
-      channel: 'daily',
+      channel: isOut ? 'daily' : 'delivery',
       dateKey,
       eventDate: new Date(recordedAtIso).toLocaleTimeString(undefined, {
         hour: 'numeric',
         minute: '2-digit',
       }),
-      tag: 'Material',
+      tag: isOut ? 'Casting' : 'Delivery',
       text: clampString(
-        `${verb} ${sign}${qty} ${item.unit} of ${item.name}${reasonText}. Remaining: ${nextBalance} ${item.unit}.`,
+        `${verb} ${sign}${qtyLabel} ${item.unit} of ${item.name}${reasonText}. Remaining: ${balLabel} ${item.unit}.`,
         LIMITS.messageText
       ),
       linkedItemName: clampString(item.name, LIMITS.itemName),
@@ -584,6 +593,73 @@ export async function deleteDailyReport(reportId: string): Promise<void> {
     await deleteDoc(doc(db, 'daily_reports', reportId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `daily_reports/${reportId}`);
+  }
+}
+
+export async function createChecklistItem(uid: string, text: string): Promise<string> {
+  const safeUid = assertUid(uid);
+  const cleanText = clampString(text, LIMITS.checklistText);
+  if (!cleanText) throw new Error('Please enter a checklist task.');
+  const itemId = makeSafeId('chk');
+  try {
+    await setDoc(doc(db, 'checklist_items', itemId), {
+      ownerId: safeUid,
+      text: cleanText,
+      done: false,
+      doneAtIso: '',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return itemId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `checklist_items/${itemId}`);
+  }
+}
+
+export async function toggleChecklistItem(itemId: string, nextDone: boolean): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'checklist_items', itemId), {
+      done: nextDone,
+      doneAtIso: nextDone ? clampString(new Date().toISOString(), 40) : '',
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `checklist_items/${itemId}`);
+  }
+}
+
+export async function updateChecklistItemText(itemId: string, nextText: string): Promise<void> {
+  const cleanText = clampString(nextText, LIMITS.checklistText);
+  if (!cleanText) throw new Error('Checklist task cannot be empty.');
+  try {
+    await updateDoc(doc(db, 'checklist_items', itemId), {
+      text: cleanText,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `checklist_items/${itemId}`);
+  }
+}
+
+export async function deleteChecklistItem(itemId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'checklist_items', itemId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `checklist_items/${itemId}`);
+  }
+}
+
+export async function clearDoneChecklistItems(items: ChecklistItem[]): Promise<void> {
+  const doneItems = items.filter((item) => item.done).slice(0, 200);
+  if (doneItems.length === 0) return;
+  try {
+    const batch = writeBatch(db);
+    doneItems.forEach((item) => {
+      batch.delete(doc(db, 'checklist_items', item.id));
+    });
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, 'checklist_items');
   }
 }
 

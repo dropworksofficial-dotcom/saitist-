@@ -23,15 +23,15 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
   }
 
   componentDidCatch(error: Error): void {
-    console.error('Saitist ErrorBoundary caught:', error);
+    console.error('SiteStar ErrorBoundary caught:', error);
   }
 
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#F5F6F8] flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white border border-[#E2E5E9] rounded-xl p-6">
-            <h1 className="text-lg font-semibold text-[#0F172A]">Unable to load Saitist</h1>
+        <div className="min-h-screen bg-[#EEF5F1] flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-white border border-[#DCE4E0] rounded-xl p-6">
+            <h1 className="font-display text-lg font-bold text-[#111B21]">Unable to load SiteStar</h1>
             <p className="mt-2 text-sm text-[#475569] leading-relaxed break-words">
               {this.state.message}
             </p>

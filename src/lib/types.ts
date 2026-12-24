@@ -6,7 +6,7 @@ export type MediaKind = 'none' | 'image' | 'video';
 export type MessageChannel = 'delivery' | 'daily';
 export type ReportStatus = 'draft' | 'finalized';
 
-export type NavSection = 'teams' | 'stock' | 'reports';
+export type NavSection = 'teams' | 'stock' | 'reports' | 'checklist';
 
 export const LIMITS = {
   siteName: 120,
@@ -28,6 +28,7 @@ export const LIMITS = {
   stockSummary: 3000,
   progressNotes: 4000,
   formattedText: 8000,
+  checklistText: 300,
   maxNumeric: 100000000,
 } as const;
 
@@ -136,4 +137,14 @@ export interface PendingMediaAttachment {
   kind: 'image' | 'video';
   previewUrl: string;
   name: string;
+}
+
+export interface ChecklistItem {
+  id: string;
+  ownerId: string;
+  text: string;
+  done: boolean;
+  doneAtIso: string;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
 }

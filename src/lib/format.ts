@@ -174,7 +174,7 @@ export function formatItemLedgerText(
   siteName?: string
 ): string {
   const header = [
-    `Saitist Stock Record — ${item.name}`,
+    `SiteStar Stock Record — ${item.name}`,
     siteName ? `Site: ${siteName}` : null,
     `Current Balance: ${formatExactQty(item.currentStock)} ${item.unit}`,
     `Total Added: ${formatExactQty(item.totalAdded)} ${item.unit} | Total Used: ${formatExactQty(item.totalUsed)} ${item.unit}`,
@@ -218,10 +218,16 @@ export function compileDailyReportPayload(params: {
     profile,
     attendance,
     dayDailyMessages,
-    dayDeliveryMessages,
     manualProgressText = '',
     extraRemarks,
   } = params;
+
+  const formatTradeReportLine = (label: string, labours: number, foreman: number) => {
+    const sub = labours + foreman;
+    return foreman > 0
+      ? `• ${label}: ${labours} + ${foreman} (${sub})`
+      : `• ${label}: ${labours}`;
+  };
 
   const totalWorkers = attendance ? attendance.totalWorkers : 0;
   const attendanceLines = attendance
@@ -237,62 +243,69 @@ export function compileDailyReportPayload(params: {
         const totFor =
           fFor + cFor + mFor + attendance.customTrades.reduce((s, t) => s + (t.foreman || 0), 0);
         return [
-          `Fitters: ${formatTradePair(fLab, fFor)}`,
-          `Carpenters: ${formatTradePair(cLab, cFor)}`,
-          `Masons: ${formatTradePair(mLab, mFor)}`,
-          ...attendance.customTrades.map((t) => `${t.name}: ${formatTradePair(t.count, t.foreman || 0)}`),
+          formatTradeReportLine('Fitters', fLab, fFor),
+          formatTradeReportLine('Carpenters', cLab, cFor),
+          formatTradeReportLine('Masons', mLab, mFor),
+          ...attendance.customTrades.map((t) =>
+            formatTradeReportLine(t.name, t.count, t.foreman || 0)
+          ),
           totFor > 0
-            ? `Total: ${totLab}+${totFor} = ${attendance.totalWorkers} workers`
-            : `Total: ${attendance.totalWorkers} workers`,
+            ? `Total Workforce: ${attendance.totalWorkers} (${totLab} Labours + ${totFor} Foremen)`
+            : `Total Workforce: ${attendance.totalWorkers} workers`,
           attendance.shiftNote ? `Note: ${attendance.shiftNote}` : '',
         ].filter(Boolean);
       })()
-    : ['No attendance saved for this day.'];
+    : ['No attendance recorded for this date.'];
   const attendanceSummary = clampString(attendanceLines.join('\n'), 1000);
 
   const stockSummary = '';
 
+  // Materials, deliveries, and casting entries stay in their rooms unless typed manually
   const progressLines: string[] = [];
   if (manualProgressText.trim()) {
     progressLines.push(manualProgressText.trim());
   }
-  const generalNotes = dayDailyMessages.filter((m) => m.tag !== 'Attendance');
+  const generalNotes = dayDailyMessages.filter(
+    (m) =>
+      m.channel !== 'delivery' &&
+      m.tag !== 'Attendance' &&
+      m.tag !== 'Casting' &&
+      m.tag !== 'Transfer' &&
+      m.tag !== 'Material' &&
+      m.tag !== 'Delivery'
+  );
   if (generalNotes.length > 0) {
     if (progressLines.length > 0) progressLines.push('');
     for (const msg of generalNotes) {
-      const time = msg.eventDate ? msg.eventDate : formatTimeLabel(msg.createdAt?.toDate?.() || new Date());
-      progressLines.push(`• ${time} — ${msg.text}`);
-    }
-  }
-  if (dayDeliveryMessages.length > 0) {
-    if (progressLines.length > 0) progressLines.push('');
-    progressLines.push('Deliveries / Material Notes:');
-    for (const del of dayDeliveryMessages) {
-      const itemTag = del.linkedItemName ? `${del.linkedItemName}: ` : '';
-      progressLines.push(`• ${del.eventDate || formatShortDate(del.dateKey)} — ${itemTag}${del.text}`);
+      const time = msg.eventDate
+        ? msg.eventDate
+        : formatTimeLabel(msg.createdAt?.toDate?.() || new Date());
+      progressLines.push(`• [${time}] ${msg.text}`);
     }
   }
   if (progressLines.length === 0) {
-    progressLines.push('No progress typed yet.');
+    progressLines.push('No work progress recorded.');
   }
   const progressNotes = clampString(progressLines.join('\n'), 4000);
 
   const mediaCount = 0;
-  const messageCount = generalNotes.length + dayDeliveryMessages.length;
+  const messageCount = generalNotes.length;
 
   const trimmedRemarks = extraRemarks.trim();
   const formattedText = clampString(
     [
-      `*${profile.siteName}*`,
+      '*DAILY SITE PROGRESS REPORT*',
+      `Site: ${profile.siteName}`,
       `Date: ${formatDisplayDate(dateKey)}`,
+      '--------------------------------',
       '',
-      '*Daily Attendance*',
+      '*1. WORKFORCE ATTENDANCE*',
       attendanceSummary,
       '',
-      '*Daily Progress & Deliveries*',
+      '*2. WORK PROGRESS*',
       progressNotes,
       trimmedRemarks ? '' : null,
-      trimmedRemarks ? '*Final Remarks*' : null,
+      trimmedRemarks ? '*3. REMARKS & NEXT PLAN*' : null,
       trimmedRemarks || null,
     ]
       .filter((line) => line !== null)

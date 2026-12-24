@@ -14,16 +14,20 @@ import {
   where,
 } from 'firebase/firestore';
 import {
-  Boxes,
-  FileText,
+  ClipboardCheck,
+  ListChecks,
   LogOut,
-  MessageSquareText,
+  MessagesSquare,
+  PackageCheck,
   Settings,
 } from 'lucide-react';
 import { AuthGate } from './components/AuthGate';
+import { ChecklistSection } from './components/ChecklistSection';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { LoadingSplash } from './components/LoadingSplash';
 import { ReportsSection } from './components/ReportsSection';
 import { SiteSettingsModal } from './components/SiteSettingsModal';
+import { SiteStarLogo } from './components/SiteStarLogo';
 import { StockSection } from './components/StockSection';
 import { TeamsProgressSection } from './components/TeamsProgressSection';
 import { auth, db, googleProvider, handleFirestoreError, OperationType } from './lib/firebase';
@@ -31,6 +35,7 @@ import { defaultProfileForUser, saveSiteProfile } from './lib/firestoreApi';
 import { getTodayKey } from './lib/format';
 import type {
   AttendanceRecord,
+  ChecklistItem,
   DailyReport,
   InventoryItem,
   InventoryLog,
@@ -43,15 +48,18 @@ const NAV_ITEMS: Array<{
   id: NavSection;
   label: string;
   shortLabel: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
 }> = [
-  { id: 'teams', label: 'Teams & Progress', shortLabel: 'Teams', icon: MessageSquareText },
-  { id: 'stock', label: 'Stock Inventory', shortLabel: 'Stock', icon: Boxes },
-  { id: 'reports', label: 'Reports', shortLabel: 'Reports', icon: FileText },
+  { id: 'teams', label: 'Site Progress', shortLabel: 'Progress', icon: MessagesSquare },
+  { id: 'stock', label: 'Stock Inventory', shortLabel: 'Stock', icon: PackageCheck },
+  { id: 'reports', label: 'Reports', shortLabel: 'Reports', icon: ClipboardCheck },
+  { id: 'checklist', label: 'Checklist', shortLabel: 'Checklist', icon: ListChecks },
 ];
 
-function SaitistWorkspace() {
+function SiteStarWorkspace() {
   const [authReady, setAuthReady] = useState(false);
+  const [minSplashDone, setMinSplashDone] = useState(false);
+  const [splashMounted, setSplashMounted] = useState(true);
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -68,11 +76,23 @@ function SaitistWorkspace() {
   const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([]);
   const [messages, setMessages] = useState<SiteMessage[]>([]);
   const [reports, setReports] = useState<DailyReport[]>([]);
+  const [checklistItems, setChecklistItems] = useState<ChecklistItem[]>([]);
   const [dataLoading, setDataLoading] = useState(true);
 
   const showToast = (msg: string) => {
     setToast(msg);
   };
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setMinSplashDone(true), 950);
+    return () => window.clearTimeout(t);
+  }, []);
+
+  useEffect(() => {
+    if (!authReady || !minSplashDone) return;
+    const t = window.setTimeout(() => setSplashMounted(false), 320);
+    return () => window.clearTimeout(t);
+  }, [authReady, minSplashDone]);
 
   useEffect(() => {
     if (!toast) return;
@@ -92,6 +112,7 @@ function SaitistWorkspace() {
         setAttendanceRecords([]);
         setMessages([]);
         setReports([]);
+        setChecklistItems([]);
         setDataLoading(false);
       }
     });
@@ -103,7 +124,7 @@ function SaitistWorkspace() {
   useEffect(() => {
     if (!authReady || !uid) return;
     setDataLoading(true);
-    let pending = 6;
+    let pending = 7;
     const markDone = () => {
       pending -= 1;
       if (pending <= 0) setDataLoading(false);
@@ -210,6 +231,22 @@ function SaitistWorkspace() {
       }
     );
 
+    const unsubChecklist = onSnapshot(
+      query(collection(db, 'checklist_items'), where('ownerId', '==', uid), limit(200)),
+      (snap) => {
+        const list = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<ChecklistItem, 'id'>),
+        }));
+        setChecklistItems(list);
+        markDone();
+      },
+      (error) => {
+        markDone();
+        handleFirestoreError(error, OperationType.LIST, 'checklist_items');
+      }
+    );
+
     return () => {
       unsubProfile();
       unsubItems();
@@ -217,6 +254,7 @@ function SaitistWorkspace() {
       unsubAttendance();
       unsubMessages();
       unsubReports();
+      unsubChecklist();
     };
   }, [authReady, uid, user?.displayName]);
 
@@ -248,29 +286,33 @@ function SaitistWorkspace() {
 
   const activeNavMeta = NAV_ITEMS.find((n) => n.id === section) || NAV_ITEMS[0];
 
+  const showSplash = !authReady || !minSplashDone;
+
   if (!authReady) {
-    return (
-      <div className="min-h-screen bg-[#F0F4F2] flex items-center justify-center">
-        <p className="text-sm font-medium text-[#008069]">Loading Saitist...</p>
-      </div>
-    );
+    return <LoadingSplash />;
   }
 
   if (!user || !uid) {
-    return <AuthGate onSignIn={handleSignIn} error={authError} loading={authLoading} />;
+    return (
+      <>
+        <AuthGate onSignIn={handleSignIn} error={authError} loading={authLoading} />
+        {splashMounted && <LoadingSplash exiting={!showSplash} />}
+      </>
+    );
   }
 
   return (
-    <div className="min-h-screen bg-[#F0F4F2] text-[#111B21] flex">
+    <div className="min-h-screen bg-[#EEF5F1] text-[#111B21] flex">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 lg:left-0 bg-white border-r border-[#DCE4E0] z-30 no-print">
-        <div className="h-16 px-5 flex items-center bg-[#008069] border-b border-[#006B58]">
-          <span className="text-xl font-bold tracking-tight text-white whitespace-nowrap shrink-0">
-            Saitist
+        <div className="h-16 px-4 flex items-center gap-2.5 bg-[#008069] border-b border-[#006B58]">
+          <SiteStarLogo size={32} variant="light" className="shrink-0" />
+          <span className="font-display text-xl font-extrabold tracking-tight text-white whitespace-nowrap shrink-0">
+            Site<span className="text-[#25D366]">Star</span>
           </span>
         </div>
 
-        <nav className="flex-1 px-3 py-4 space-y-1" aria-label="Main navigation">
+        <nav className="flex-1 px-3 py-4 space-y-1.5" aria-label="Main navigation">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = section === item.id;
@@ -279,13 +321,16 @@ function SaitistWorkspace() {
                 key={item.id}
                 type="button"
                 onClick={() => setSection(item.id)}
-                className={`w-full min-h-[42px] px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-2.5 transition-colors whitespace-nowrap shrink-0 ${
+                className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-sm flex items-center gap-2.5 transition-all duration-150 active:scale-[0.98] whitespace-nowrap shrink-0 ${
                   active
-                    ? 'bg-[#E7F8EE] text-[#005C4B] font-semibold'
-                    : 'text-[#475569] hover:bg-[#F3F7F5] hover:text-[#111B21]'
+                    ? 'bg-[#E7F8EE] text-[#005C4B] font-bold shadow-xs'
+                    : 'text-[#475569] font-medium hover:bg-[#F3F7F5] hover:text-[#111B21]'
                 }`}
               >
-                <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#008069]' : 'text-[#667781]'}`} />
+                <Icon
+                  className={`w-[18px] h-[18px] shrink-0 ${active ? 'text-[#008069]' : 'text-[#667781]'}`}
+                  strokeWidth={active ? 2.3 : 1.9}
+                />
                 <span className="truncate">{item.label}</span>
               </button>
             );
@@ -317,6 +362,11 @@ function SaitistWorkspace() {
             <LogOut className="w-3.5 h-3.5" />
             Sign out
           </button>
+
+          <hr className="border-t border-[#DCE4E0] my-1" />
+          <p className="px-3 pt-1 pb-0.5 text-[11px] text-[#667781]">
+            Made by <span className="font-semibold text-[#3B4A54]">Swapnil Bansode</span>
+          </p>
         </div>
       </aside>
 
@@ -325,9 +375,12 @@ function SaitistWorkspace() {
         {/* Top Bar (energetic WhatsApp green on mobile, crisp emerald-accented bar on desktop) */}
         <header className="sticky top-0 z-20 h-[54px] lg:h-16 bg-[#008069] lg:bg-white/95 lg:backdrop-blur-sm border-b border-[#006B58] lg:border-[#DCE4E0] px-4 sm:px-6 flex items-center justify-between gap-3 no-print">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="lg:hidden text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0">
-              Saitist
-            </span>
+            <div className="lg:hidden flex items-center gap-2 shrink-0">
+              <SiteStarLogo size={26} variant="light" />
+              <span className="font-display text-lg font-extrabold tracking-tight text-white whitespace-nowrap shrink-0">
+                Site<span className="text-[#25D366]">Star</span>
+              </span>
+            </div>
             <span className="lg:hidden text-white/50" aria-hidden="true">/</span>
             <div className="hidden lg:flex items-center gap-2 text-sm min-w-0">
               <button
@@ -425,13 +478,29 @@ function SaitistWorkspace() {
               onToast={showToast}
             />
           )}
+
+          {section === 'checklist' && (
+            <ChecklistSection
+              uid={uid}
+              items={checklistItems}
+              loading={dataLoading}
+              onToast={showToast}
+            />
+          )}
+          <footer className="mt-8 pt-4 border-t border-[#DCE4E0] text-center no-print">
+            <p className="text-xs text-[#667781]">
+              <span className="font-display font-bold text-[#005C4B]">SiteStar</span>
+              <span aria-hidden="true"> · </span>
+              Made by <span className="font-semibold text-[#3B4A54]">Swapnil Bansode</span>
+            </p>
+          </footer>
         </main>
       </div>
 
-      {/* Mobile Fixed Bottom Tab Bar (3 main sections) */}
+      {/* Mobile Fixed Bottom Tab Bar (4 main sections) */}
       <nav
         aria-label="Mobile navigation"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-sm border-t border-[#DCE4E0] grid grid-cols-3 h-[58px] pb-safe no-print"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-sm border-t border-[#DCE4E0] grid grid-cols-4 h-[60px] pb-safe no-print"
       >
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
@@ -441,12 +510,15 @@ function SaitistWorkspace() {
               key={item.id}
               type="button"
               onClick={() => setSection(item.id)}
-              className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] ${
+              className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] transition-colors ${
                 active ? 'text-[#008069]' : 'text-[#667781]'
               }`}
             >
-              <Icon className="w-5 h-5" />
-              <span className={`text-[10px] leading-none ${active ? 'font-semibold' : 'font-medium'}`}>
+              {active && (
+                <span className="absolute top-0 left-1/2 -translate-x-1/2 w-10 h-[3px] rounded-b-full bg-[#25D366]" aria-hidden="true" />
+              )}
+              <Icon className="w-[21px] h-[21px]" strokeWidth={active ? 2.3 : 1.9} />
+              <span className={`text-[10px] leading-none ${active ? 'font-bold' : 'font-medium'}`}>
                 {item.shortLabel}
               </span>
             </button>
@@ -475,6 +547,8 @@ function SaitistWorkspace() {
           {toast}
         </div>
       )}
+      {/* Branded Launch Splash */}
+      {splashMounted && <LoadingSplash exiting={!showSplash} />}
     </div>
   );
 }
@@ -482,7 +556,7 @@ function SaitistWorkspace() {
 export default function App() {
   return (
     <ErrorBoundary>
-      <SaitistWorkspace />
+      <SiteStarWorkspace />
     </ErrorBoundary>
   );
 }

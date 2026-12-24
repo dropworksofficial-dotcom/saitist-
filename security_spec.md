@@ -1,7 +1,7 @@
-# Saitist Firestore Security Specification
+# SiteStar Firestore Security Specification
 
 ## 1. Data Invariants
-1. Every document across `site_profiles`, `inventory_items`, `inventory_logs`, `attendance_records`, `site_messages`, and `daily_reports` is strictly owned by a single verified user (`ownerId == request.auth.uid`).
+1. Every document across `site_profiles`, `inventory_items`, `inventory_logs`, `attendance_records`, `site_messages`, `daily_reports`, and `checklist_items` is strictly owned by a single verified user (`ownerId == request.auth.uid`).
 2. No unauthenticated or unverified-email account may read, list, create, update, or delete any document.
 3. Every `inventory_logs` entry must reference an existing or atomically created `inventory_items` document owned by the same user, and `balanceAfter` must match the parent item's post-batch `currentStock`.
 4. `inventory_logs` records are append-only audit logs (no client-side edits; owner may delete only when cleaning up an item/entry).
@@ -9,6 +9,7 @@
 6. All `createdAt` and `updatedAt` timestamps must strictly equal `request.time`.
 7. No base64 images or videos are persisted in Firestore documents; only bounded `mediaId`, `mediaKind`, and `mediaName` descriptors are allowed.
 8. `customTrades` on `attendance_records` is bounded to at most 12 entries.
+9. `checklist_items` enforce strict text bounds (1..300 chars), boolean `done`, immutable `ownerId` and `createdAt`, and allow-listed update actions (`toggle done` or `edit text`).
 
 ## 2. Dirty Dozen Adversarial Payloads
 1. **Identity Spoofing on Inventory**: Create `/inventory_items/item_1` with `ownerId: "victim_uid"`. Expected: `PERMISSION_DENIED`.
