@@ -1,21 +1,65 @@
-import React, { useState } from 'react';
-import { ArrowRight, Check } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { ArrowRight, Check, Eye, EyeOff, Lock, User } from 'lucide-react';
+import { LIMITS } from '../lib/types';
 import { SiteStarLogo } from './SiteStarLogo';
 
 interface AuthGateProps {
-  onSignIn: () => Promise<void>;
+  onSignIn: (name: string, password: string) => Promise<void>;
+  onSignUp: (name: string, password: string) => Promise<void>;
   error: string | null;
   loading: boolean;
+  onClearError: () => void;
 }
 
 const HERO_IMG = '/src/assets/images/sitist_hero_site_1797787938002.jpg';
 const CEMENT_IMG = '/src/assets/images/sitist_cement_bags_1797787939123.jpg';
 const REBAR_IMG = '/src/assets/images/sitist_steel_rebar_1797787937864.jpg';
 
-export function AuthGate({ onSignIn, error, loading }: AuthGateProps) {
+export function AuthGate({
+  onSignIn,
+  onSignUp,
+  error,
+  loading,
+  onClearError,
+}: AuthGateProps) {
+  const [mode, setMode] = useState<'signin' | 'signup'>('signin');
+  const [name, setName] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [localError, setLocalError] = useState<string | null>(null);
+
   const [heroFailed, setHeroFailed] = useState(false);
   const [cementFailed, setCementFailed] = useState(false);
   const [rebarFailed, setRebarFailed] = useState(false);
+
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
+
+  const switchMode = (nextMode: 'signin' | 'signup') => {
+    setMode(nextMode);
+    setLocalError(null);
+    onClearError();
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmedName = name.trim();
+    if (trimmedName.length < 2) {
+      setLocalError('Enter your name (at least 2 characters).');
+      return;
+    }
+    if (password.length < 6) {
+      setLocalError('Password must be at least 6 characters.');
+      return;
+    }
+    setLocalError(null);
+    if (mode === 'signin') {
+      await onSignIn(trimmedName, password);
+    } else {
+      await onSignUp(trimmedName, password);
+    }
+  };
+
+  const displayedError = localError || error;
 
   return (
     <div className="min-h-screen bg-[#F0F4F2] flex flex-col">
@@ -43,11 +87,10 @@ export function AuthGate({ onSignIn, error, loading }: AuthGateProps) {
           </nav>
           <button
             type="button"
-            onClick={() => void onSignIn()}
-            disabled={loading}
-            className="px-4 py-2 text-sm font-bold text-[#005C4B] bg-[#D9FDD3] hover:bg-[#C4F4BC] active:scale-[0.98] disabled:opacity-60 rounded-lg transition-all whitespace-nowrap shrink-0"
+            onClick={() => nameInputRef.current?.focus()}
+            className="px-4 py-2 text-sm font-bold text-[#005C4B] bg-[#D9FDD3] hover:bg-[#C4F4BC] active:scale-[0.98] rounded-lg transition-all whitespace-nowrap shrink-0"
           >
-            {loading ? 'Signing in...' : 'Sign in'}
+            Sign in
           </button>
         </div>
       </header>
@@ -59,47 +102,135 @@ export function AuthGate({ onSignIn, error, loading }: AuthGateProps) {
               <p className="text-xs font-medium text-[#475569] tracking-normal">
                 Site Supervisor Workspace
               </p>
-              <h1 className="mt-3 text-[clamp(2rem,3.4vw,2.75rem)] font-bold leading-[1.1] tracking-tight text-[#0F172A] [text-wrap:balance]">
-                Stock, attendance, and daily reports in one place.
+              <h1 className="mt-2 font-display text-[clamp(1.75rem,3vw,2.45rem)] font-extrabold leading-[1.1] tracking-tight text-[#0F172A] [text-wrap:balance]">
+                Stock, progress, reports, and checklist in one place.
               </h1>
-              <p className="mt-4 text-[15px] leading-relaxed text-[#475569]">
-                Count cement bags and custom site materials with automatic usage timestamps, capture delivery photos, log crew attendance, and finish your day with a ready-to-share engineer report.
-              </p>
 
-              <ul className="mt-6 space-y-3 text-sm text-[#334155]">
-                <li className="flex items-start gap-2.5">
-                  <Check className="w-4 h-4 text-[#15803D] mt-0.5 shrink-0" />
-                  <span>Tap minus on Cement (or any item) to auto-stamp date, time, and slab area used</span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <Check className="w-4 h-4 text-[#15803D] mt-0.5 shrink-0" />
-                  <span>WhatsApp-style delivery photo inbox and daily progress chatbox</span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <Check className="w-4 h-4 text-[#15803D] mt-0.5 shrink-0" />
-                  <span>Fitters, Carpenters, and Masons attendance with instant total</span>
-                </li>
-              </ul>
+              {/* Mode Switcher: Sign in vs Create account */}
+              <div
+                className="mt-5 grid grid-cols-2 gap-1 p-1 bg-[#EEF5F1] rounded-xl border border-[#DCE4E0]"
+                role="tablist"
+                aria-label="Account access mode"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === 'signin'}
+                  onClick={() => switchMode('signin')}
+                  className={`min-h-[40px] rounded-lg text-sm font-semibold transition-all ${
+                    mode === 'signin'
+                      ? 'bg-white text-[#005C4B] shadow-xs'
+                      : 'text-[#54656F] hover:text-[#111B21]'
+                  }`}
+                >
+                  Sign in
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === 'signup'}
+                  onClick={() => switchMode('signup')}
+                  className={`min-h-[40px] rounded-lg text-sm font-semibold transition-all ${
+                    mode === 'signup'
+                      ? 'bg-white text-[#005C4B] shadow-xs'
+                      : 'text-[#54656F] hover:text-[#111B21]'
+                  }`}
+                >
+                  Create account
+                </button>
+              </div>
+
+              <form onSubmit={(e) => void handleSubmit(e)} className="mt-5 space-y-4">
+                <div>
+                  <label
+                    htmlFor="auth-name"
+                    className="block text-xs font-semibold text-[#334155] mb-1.5"
+                  >
+                    Your Name
+                  </label>
+                  <div className="relative">
+                    <User className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      ref={nameInputRef}
+                      id="auth-name"
+                      type="text"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      maxLength={LIMITS.supervisorName}
+                      autoComplete="username"
+                      placeholder="e.g., Swapnil Bansode"
+                      className="w-full min-h-[46px] pl-10 pr-3.5 py-2.5 text-sm bg-[#F8FAF9] border border-[#CBD5E1] rounded-lg text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#008069] focus:bg-white"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="auth-password"
+                    className="block text-xs font-semibold text-[#334155] mb-1.5"
+                  >
+                    Password
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      id="auth-password"
+                      type={showPassword ? 'text' : 'password'}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      minLength={6}
+                      maxLength={128}
+                      autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                      placeholder={mode === 'signup' ? 'Create a password (min 6 chars)' : 'Enter your password'}
+                      className="w-full min-h-[46px] pl-10 pr-12 py-2.5 text-sm bg-[#F8FAF9] border border-[#CBD5E1] rounded-lg text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#008069] focus:bg-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[40px] min-h-[40px] flex items-center justify-center text-[#64748B] hover:text-[#0F172A] rounded-md"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                {displayedError && (
+                  <p className="text-xs text-[#B91C1C] bg-[#FEF2F2] border border-[#FECACA] rounded-lg px-3 py-2 leading-relaxed" role="alert">
+                    {displayedError}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full min-h-[48px] px-5 py-3 bg-[#008069] hover:bg-[#016A57] active:scale-[0.99] disabled:opacity-60 text-white text-sm font-bold rounded-lg flex items-center justify-center gap-2 transition-all whitespace-nowrap"
+                >
+                  <span>
+                    {loading
+                      ? mode === 'signin'
+                        ? 'Signing in...'
+                        : 'Creating account...'
+                      : mode === 'signin'
+                        ? 'Sign in to SiteStar'
+                        : 'Create account & enter'}
+                  </span>
+                  {!loading && <ArrowRight className="w-4 h-4" />}
+                </button>
+              </form>
             </div>
 
-            <div className="mt-8 pt-6 border-t border-[#E2E5E9]">
-              <button
-                type="button"
-                onClick={() => void onSignIn()}
-                disabled={loading}
-                className="w-full min-h-[48px] px-5 py-3 bg-[#008069] hover:bg-[#016A57] disabled:opacity-60 text-white text-sm font-semibold rounded-lg flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
-              >
-                <span>{loading ? 'Connecting Google account...' : 'Continue with Google'}</span>
-                {!loading && <ArrowRight className="w-4 h-4" />}
-              </button>
-              {error && (
-                <p className="mt-3 text-xs text-[#B91C1C]" role="alert">
-                  {error}
-                </p>
-              )}
-              <p className="mt-3 text-xs text-[#64748B]">
-                Your logs, counters, and daily reports sync securely to your own account.
-              </p>
+            <div className="mt-6 pt-5 border-t border-[#E2E5E9]">
+              <ul className="space-y-2 text-xs text-[#475569]">
+                <li className="flex items-start gap-2">
+                  <Check className="w-3.5 h-3.5 text-[#15803D] mt-0.5 shrink-0" />
+                  <span>Enter your name and password once per device to stay signed in</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <Check className="w-3.5 h-3.5 text-[#15803D] mt-0.5 shrink-0" />
+                  <span>Use the same name and password on any new device to sync all site records</span>
+                </li>
+              </ul>
             </div>
           </div>
 
@@ -120,7 +251,7 @@ export function AuthGate({ onSignIn, error, loading }: AuthGateProps) {
             <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent pointer-events-none" />
             <div className="absolute bottom-5 left-5 right-5 text-white">
               <p className="font-mono text-xs text-white/80 tabular-nums">
-                Cement · Rebar · Sand · Attendance · Daily Log
+                Progress · Stock · Reports · Checklist
               </p>
               <p className="mt-1 text-base sm:text-lg font-semibold leading-snug">
                 Built for fast field entry and clear engineer handoffs.
@@ -145,9 +276,9 @@ export function AuthGate({ onSignIn, error, loading }: AuthGateProps) {
               )}
             </div>
             <div className="p-5">
-              <h2 className="text-base font-semibold text-[#0F172A]">Cement & Custom Stock</h2>
+              <h2 className="text-base font-semibold text-[#0F172A]">Cement & Exact Stock</h2>
               <p className="mt-1.5 text-sm text-[#475569] leading-relaxed">
-                See exact counts (2,000 / 2k bags). Tap minus when casting a slab to log quantity, purpose, and exact timestamp automatically.
+                See exact counts (e.g. 2,988 bags remaining). Log cement usage to Casting Registry with timestamps automatically.
               </p>
             </div>
           </div>
@@ -167,9 +298,9 @@ export function AuthGate({ onSignIn, error, loading }: AuthGateProps) {
               )}
             </div>
             <div className="p-5">
-              <h2 className="text-base font-semibold text-[#0F172A]">Delivery Photo Inbox</h2>
+              <h2 className="text-base font-semibold text-[#0F172A]">WhatsApp-Style Site Groups</h2>
               <p className="mt-1.5 text-sm text-[#475569] leading-relaxed">
-                Snap photos or videos of incoming trucks and material stacks, attach the date and delivery note in a familiar chat stream.
+                Separate Attendance, Casting Registry, Delivery / Material, Sent to Other Site, and General Chat sections.
               </p>
             </div>
           </div>
@@ -197,9 +328,9 @@ export function AuthGate({ onSignIn, error, loading }: AuthGateProps) {
               </div>
             </div>
             <div className="mt-5">
-              <h2 className="text-base font-semibold text-[#0F172A]">Finish My Day</h2>
+              <h2 className="text-base font-semibold text-[#0F172A]">Finish My Day & Checklist</h2>
               <p className="mt-1.5 text-sm text-[#475569] leading-relaxed">
-                Compile attendance, stock used, chat updates, and media into one clean engineer-ready report in a single tap.
+                Copy clean engineer-ready daily reports to clipboard in one tap and track Remaining vs Done site tasks.
               </p>
             </div>
           </div>

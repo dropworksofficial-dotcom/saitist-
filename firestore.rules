@@ -7,12 +7,12 @@ service cloud.firestore {
     }
 
     // ---- Hardened Global Primitives ----
-    function isSignedIn() {
-      return request.auth != null;
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
-    function isVerifiedUser() {
-      return isSignedIn() && request.auth.token.email_verified == true;
+    function isSignedIn() {
+      return request.auth != null && isValidId(request.auth.uid);
     }
 
     function incoming() {
@@ -21,10 +21,6 @@ service cloud.firestore {
 
     function existing() {
       return resource.data;
-    }
-
-    function isValidId(id) {
-      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
     function isValidDateKey(val) {
@@ -163,9 +159,9 @@ service cloud.firestore {
     // ---- Collections ----
 
     match /site_profiles/{userId} {
-      allow get: if isVerifiedUser() && isValidId(userId) && userId == request.auth.uid;
-      allow list: if isVerifiedUser() && isOwnerDoc(existing());
-      allow create: if isVerifiedUser()
+      allow get: if isSignedIn() && isValidId(userId) && userId == request.auth.uid;
+      allow list: if isSignedIn() && isOwnerDoc(existing());
+      allow create: if isSignedIn()
         && isValidId(userId)
         && userId == request.auth.uid
         && incoming().keys().hasAll(['ownerId', 'siteName', 'supervisorName', 'engineerName', 'createdAt', 'updatedAt'])
@@ -173,7 +169,7 @@ service cloud.firestore {
         && isValidSiteProfile(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if isVerifiedUser()
+      allow update: if isSignedIn()
         && isValidId(userId)
         && userId == request.auth.uid
         && isValidSiteProfile(incoming())
@@ -181,20 +177,20 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['siteName', 'supervisorName', 'engineerName', 'updatedAt']);
-      allow delete: if isVerifiedUser() && isValidId(userId) && userId == request.auth.uid;
+      allow delete: if isSignedIn() && isValidId(userId) && userId == request.auth.uid;
     }
 
     match /inventory_items/{itemId} {
-      allow get: if isVerifiedUser() && isValidId(itemId) && isOwnerDoc(existing());
-      allow list: if isVerifiedUser() && isOwnerDoc(existing());
-      allow create: if isVerifiedUser()
+      allow get: if isSignedIn() && isValidId(itemId) && isOwnerDoc(existing());
+      allow list: if isSignedIn() && isOwnerDoc(existing());
+      allow create: if isSignedIn()
         && isValidId(itemId)
         && incoming().keys().hasAll(['ownerId', 'name', 'unit', 'currentStock', 'totalAdded', 'totalUsed', 'lowStockThreshold', 'category', 'notes', 'createdAt', 'updatedAt'])
         && incoming().keys().hasOnly(['ownerId', 'name', 'unit', 'currentStock', 'totalAdded', 'totalUsed', 'lowStockThreshold', 'category', 'notes', 'createdAt', 'updatedAt'])
         && isValidInventoryItem(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if isVerifiedUser()
+      allow update: if isSignedIn()
         && isValidId(itemId)
         && isValidInventoryItem(incoming())
         && isOwnerDoc(existing())
@@ -205,13 +201,13 @@ service cloud.firestore {
           incoming().diff(existing()).affectedKeys().hasOnly(['currentStock', 'totalAdded', 'totalUsed', 'updatedAt'])
           || incoming().diff(existing()).affectedKeys().hasOnly(['name', 'unit', 'lowStockThreshold', 'category', 'notes', 'updatedAt'])
         );
-      allow delete: if isVerifiedUser() && isValidId(itemId) && isOwnerDoc(existing());
+      allow delete: if isSignedIn() && isValidId(itemId) && isOwnerDoc(existing());
     }
 
     match /inventory_logs/{logId} {
-      allow get: if isVerifiedUser() && isValidId(logId) && isOwnerDoc(existing());
-      allow list: if isVerifiedUser() && isOwnerDoc(existing());
-      allow create: if isVerifiedUser()
+      allow get: if isSignedIn() && isValidId(logId) && isOwnerDoc(existing());
+      allow list: if isSignedIn() && isOwnerDoc(existing());
+      allow create: if isSignedIn()
         && isValidId(logId)
         && incoming().keys().hasAll(['ownerId', 'itemId', 'itemName', 'unit', 'type', 'quantity', 'balanceAfter', 'dateKey', 'recordedAtIso', 'purpose', 'mediaId', 'mediaKind', 'mediaName', 'createdAt'])
         && incoming().keys().hasOnly(['ownerId', 'itemId', 'itemName', 'unit', 'type', 'quantity', 'balanceAfter', 'dateKey', 'recordedAtIso', 'purpose', 'mediaId', 'mediaKind', 'mediaName', 'createdAt'])
@@ -220,20 +216,20 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/inventory_items/$(incoming().itemId)).data.ownerId == request.auth.uid
         && getAfter(/databases/$(database)/documents/inventory_items/$(incoming().itemId)).data.currentStock == incoming().balanceAfter;
       allow update: if false;
-      allow delete: if isVerifiedUser() && isValidId(logId) && isOwnerDoc(existing());
+      allow delete: if isSignedIn() && isValidId(logId) && isOwnerDoc(existing());
     }
 
     match /attendance_records/{recordId} {
-      allow get: if isVerifiedUser() && isValidId(recordId) && isOwnerDoc(existing());
-      allow list: if isVerifiedUser() && isOwnerDoc(existing());
-      allow create: if isVerifiedUser()
+      allow get: if isSignedIn() && isValidId(recordId) && isOwnerDoc(existing());
+      allow list: if isSignedIn() && isOwnerDoc(existing());
+      allow create: if isSignedIn()
         && isValidId(recordId)
         && incoming().keys().hasAll(['ownerId', 'dateKey', 'fitter', 'steelWorkers', 'carpenters', 'masons', 'customTrades', 'totalWorkers', 'shiftNote', 'createdAt', 'updatedAt'])
         && incoming().keys().hasOnly(['ownerId', 'dateKey', 'fitter', 'fitterForeman', 'steelWorkers', 'carpenters', 'carpentersForeman', 'masons', 'masonsForeman', 'customTrades', 'totalWorkers', 'shiftNote', 'createdAt', 'updatedAt'])
         && isValidAttendanceRecord(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if isVerifiedUser()
+      allow update: if isSignedIn()
         && isValidId(recordId)
         && isValidAttendanceRecord(incoming())
         && isOwnerDoc(existing())
@@ -242,19 +238,19 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['fitter', 'fitterForeman', 'steelWorkers', 'carpenters', 'carpentersForeman', 'masons', 'masonsForeman', 'customTrades', 'totalWorkers', 'shiftNote', 'updatedAt']);
-      allow delete: if isVerifiedUser() && isValidId(recordId) && isOwnerDoc(existing());
+      allow delete: if isSignedIn() && isValidId(recordId) && isOwnerDoc(existing());
     }
 
     match /site_messages/{messageId} {
-      allow get: if isVerifiedUser() && isValidId(messageId) && isOwnerDoc(existing());
-      allow list: if isVerifiedUser() && isOwnerDoc(existing());
-      allow create: if isVerifiedUser()
+      allow get: if isSignedIn() && isValidId(messageId) && isOwnerDoc(existing());
+      allow list: if isSignedIn() && isOwnerDoc(existing());
+      allow create: if isSignedIn()
         && isValidId(messageId)
         && incoming().keys().hasAll(['ownerId', 'channel', 'dateKey', 'eventDate', 'tag', 'text', 'linkedItemName', 'mediaId', 'mediaKind', 'mediaName', 'createdAt'])
         && incoming().keys().hasOnly(['ownerId', 'channel', 'dateKey', 'eventDate', 'tag', 'text', 'linkedItemName', 'mediaId', 'mediaKind', 'mediaName', 'createdAt'])
         && isValidSiteMessage(incoming())
         && incoming().createdAt == request.time;
-      allow update: if isVerifiedUser()
+      allow update: if isSignedIn()
         && isValidId(messageId)
         && isValidSiteMessage(incoming())
         && isOwnerDoc(existing())
@@ -262,20 +258,20 @@ service cloud.firestore {
         && incoming().channel == existing().channel
         && incoming().createdAt == existing().createdAt
         && incoming().diff(existing()).affectedKeys().hasOnly(['eventDate', 'tag', 'text', 'linkedItemName']);
-      allow delete: if isVerifiedUser() && isValidId(messageId) && isOwnerDoc(existing());
+      allow delete: if isSignedIn() && isValidId(messageId) && isOwnerDoc(existing());
     }
 
     match /daily_reports/{reportId} {
-      allow get: if isVerifiedUser() && isValidId(reportId) && isOwnerDoc(existing());
-      allow list: if isVerifiedUser() && isOwnerDoc(existing());
-      allow create: if isVerifiedUser()
+      allow get: if isSignedIn() && isValidId(reportId) && isOwnerDoc(existing());
+      allow list: if isSignedIn() && isOwnerDoc(existing());
+      allow create: if isSignedIn()
         && isValidId(reportId)
         && incoming().keys().hasAll(['ownerId', 'dateKey', 'siteName', 'supervisorName', 'engineerName', 'totalWorkers', 'attendanceSummary', 'stockSummary', 'progressNotes', 'mediaCount', 'messageCount', 'formattedText', 'status', 'createdAt', 'updatedAt'])
         && incoming().keys().hasOnly(['ownerId', 'dateKey', 'siteName', 'supervisorName', 'engineerName', 'totalWorkers', 'attendanceSummary', 'stockSummary', 'progressNotes', 'mediaCount', 'messageCount', 'formattedText', 'status', 'createdAt', 'updatedAt'])
         && isValidDailyReport(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if isVerifiedUser()
+      allow update: if isSignedIn()
         && isValidId(reportId)
         && isValidDailyReport(incoming())
         && isOwnerDoc(existing())
@@ -288,20 +284,20 @@ service cloud.firestore {
           incoming().diff(existing()).affectedKeys().hasOnly(['siteName', 'supervisorName', 'engineerName', 'totalWorkers', 'attendanceSummary', 'stockSummary', 'progressNotes', 'mediaCount', 'messageCount', 'formattedText', 'updatedAt'])
           || (incoming().status == 'finalized' && incoming().diff(existing()).affectedKeys().hasOnly(['siteName', 'supervisorName', 'engineerName', 'totalWorkers', 'attendanceSummary', 'stockSummary', 'progressNotes', 'mediaCount', 'messageCount', 'formattedText', 'status', 'updatedAt']))
         );
-      allow delete: if isVerifiedUser() && isValidId(reportId) && isOwnerDoc(existing());
+      allow delete: if isSignedIn() && isValidId(reportId) && isOwnerDoc(existing());
     }
 
     match /checklist_items/{itemId} {
-      allow get: if isVerifiedUser() && isValidId(itemId) && isOwnerDoc(existing());
-      allow list: if isVerifiedUser() && isOwnerDoc(existing());
-      allow create: if isVerifiedUser()
+      allow get: if isSignedIn() && isValidId(itemId) && isOwnerDoc(existing());
+      allow list: if isSignedIn() && isOwnerDoc(existing());
+      allow create: if isSignedIn()
         && isValidId(itemId)
         && incoming().keys().hasAll(['ownerId', 'text', 'done', 'doneAtIso', 'createdAt', 'updatedAt'])
         && incoming().keys().hasOnly(['ownerId', 'text', 'done', 'doneAtIso', 'createdAt', 'updatedAt'])
         && isValidChecklistItem(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if isVerifiedUser()
+      allow update: if isSignedIn()
         && isValidId(itemId)
         && isValidChecklistItem(incoming())
         && isOwnerDoc(existing())
@@ -312,7 +308,7 @@ service cloud.firestore {
           incoming().diff(existing()).affectedKeys().hasOnly(['done', 'doneAtIso', 'updatedAt'])
           || incoming().diff(existing()).affectedKeys().hasOnly(['text', 'updatedAt'])
         );
-      allow delete: if isVerifiedUser() && isValidId(itemId) && isOwnerDoc(existing());
+      allow delete: if isSignedIn() && isValidId(itemId) && isOwnerDoc(existing());
     }
   }
 }

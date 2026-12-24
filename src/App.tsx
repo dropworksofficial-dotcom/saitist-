@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  createUserWithEmailAndPassword,
   onAuthStateChanged,
-  signInWithPopup,
+  signInWithEmailAndPassword,
   signOut,
+  updateProfile,
   type User,
 } from 'firebase/auth';
 import {
@@ -30,18 +32,26 @@ import { SiteSettingsModal } from './components/SiteSettingsModal';
 import { SiteStarLogo } from './components/SiteStarLogo';
 import { StockSection } from './components/StockSection';
 import { TeamsProgressSection } from './components/TeamsProgressSection';
-import { auth, db, googleProvider, handleFirestoreError, OperationType } from './lib/firebase';
+import {
+  auth,
+  db,
+  friendlyAuthError,
+  handleFirestoreError,
+  nameToInternalEmail,
+  OperationType,
+} from './lib/firebase';
 import { defaultProfileForUser, saveSiteProfile } from './lib/firestoreApi';
-import { getTodayKey } from './lib/format';
-import type {
-  AttendanceRecord,
-  ChecklistItem,
-  DailyReport,
-  InventoryItem,
-  InventoryLog,
-  NavSection,
-  SiteMessage,
-  SiteProfile,
+import { clampString, getTodayKey } from './lib/format';
+import {
+  LIMITS,
+  type AttendanceRecord,
+  type ChecklistItem,
+  type DailyReport,
+  type InventoryItem,
+  type InventoryLog,
+  type NavSection,
+  type SiteMessage,
+  type SiteProfile,
 } from './lib/types';
 
 const NAV_ITEMS: Array<{
@@ -258,13 +268,42 @@ function SiteStarWorkspace() {
     };
   }, [authReady, uid, user?.displayName]);
 
-  const handleSignIn = async () => {
+  const handleSignIn = async (name: string, password: string) => {
     setAuthLoading(true);
     setAuthError(null);
     try {
-      await signInWithPopup(auth, googleProvider);
+      const internalEmail = await nameToInternalEmail(name);
+      const cred = await signInWithEmailAndPassword(auth, internalEmail, password);
+      const trimmedName = clampString(name, LIMITS.supervisorName);
+      if (cred.user && !cred.user.displayName && trimmedName) {
+        await updateProfile(cred.user, { displayName: trimmedName });
+      }
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Unable to sign in with Google.');
+      setAuthError(friendlyAuthError(err));
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleSignUp = async (name: string, password: string) => {
+    setAuthLoading(true);
+    setAuthError(null);
+    try {
+      const trimmedName = clampString(name, LIMITS.supervisorName);
+      const internalEmail = await nameToInternalEmail(trimmedName);
+      const cred = await createUserWithEmailAndPassword(auth, internalEmail, password);
+      await updateProfile(cred.user, { displayName: trimmedName });
+      await saveSiteProfile(
+        cred.user.uid,
+        {
+          siteName: 'Site Block A',
+          supervisorName: trimmedName || 'Site Supervisor',
+          engineerName: '',
+        },
+        false
+      );
+    } catch (err) {
+      setAuthError(friendlyAuthError(err));
     } finally {
       setAuthLoading(false);
     }
@@ -295,7 +334,13 @@ function SiteStarWorkspace() {
   if (!user || !uid) {
     return (
       <>
-        <AuthGate onSignIn={handleSignIn} error={authError} loading={authLoading} />
+        <AuthGate
+          onSignIn={handleSignIn}
+          onSignUp={handleSignUp}
+          error={authError}
+          loading={authLoading}
+          onClearError={() => setAuthError(null)}
+        />
         {splashMounted && <LoadingSplash exiting={!showSplash} />}
       </>
     );
