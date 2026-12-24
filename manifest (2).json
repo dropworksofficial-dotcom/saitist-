@@ -1,0 +1,6 @@
+{
+  "name": "Sitestar by Swap",
+  "short_name": "Sitestar",
+  "start_url": "/",
+  "display": "standalone"
+}
